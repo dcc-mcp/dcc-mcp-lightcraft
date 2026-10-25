@@ -13,12 +13,15 @@ def fake_reconstruction(_binary, root, _payload, row, _report):
     base = 10 if row["label"] == "B" else 20
     row.update(
         library=str(root / "library"),
-        core_instance_id=row["label"],
+        library_identity={"device": 1, "inode": base},
+        core_instance_id=None,
+        registry_dir=str(root / "owned-registry"),
         complete_settings=bundle.captured_settings(),
         rgba_sha256="synthetic-only",
         completed=True,
         native_phases=[{"child": {"pid": base, "birth_ticks": 1}}, {"child": {"pid": base + 1, "birth_ticks": 2}}],
     )
+    return object()
 
 
 def test_cannot_resolve_live_tool_ambiguity():
@@ -32,14 +35,58 @@ def test_prior_root_is_unavailable_during_second_reconstruction_and_restored_exa
         if row["label"] == "C":
             assert not (tmp_path / "root-b").exists()
             assert (tmp_path / "root-b-offline/proof.txt").read_bytes() == b"source remains unchanged"
-        fake_reconstruction(binary, root, payload, row, report)
+        return fake_reconstruction(binary, root, payload, row, report)
 
     monkeypatch.setattr(case, "reconstruct", reconstruct)
     report = {}
     case.run_roots(Path("not-executed"), tmp_path, b"synthetic-only", report)
     assert report["B_unavailable_during_C"] and report["B_restored_unchanged"]
+    assert report["separate_direct_service_objects_observed"] is True
+    assert all(row["core_instance_id"] is None for row in report["reconstructions"])
     assert (tmp_path / "root-b/proof.txt").read_bytes() == b"source remains unchanged"
     assert not (tmp_path / "root-b-offline").exists()
+
+
+def test_reusing_one_core_service_object_is_rejected_without_replaying(monkeypatch, tmp_path):
+    same_service = object()
+    calls = []
+
+    def reconstruct(binary, root, payload, row, report):
+        calls.append(row["label"])
+        fake_reconstruction(binary, root, payload, row, report)
+        return same_service
+
+    monkeypatch.setattr(case, "reconstruct", reconstruct)
+    report = {}
+    with pytest.raises(ValueError, match="separately constructed"):
+        case.run_roots(Path("not-executed"), tmp_path, b"synthetic-only", report)
+    assert calls == ["B", "C"] and report["B_restored_unchanged"]
+
+
+def test_reusing_one_library_is_rejected_even_with_distinct_service_objects(monkeypatch, tmp_path):
+    def reconstruct(binary, root, payload, row, report):
+        service = fake_reconstruction(binary, root, payload, row, report)
+        row["library"] = str(tmp_path / "same-library")
+        return service
+
+    monkeypatch.setattr(case, "reconstruct", reconstruct)
+    report = {}
+    with pytest.raises(ValueError, match="distinct owned libraries"):
+        case.run_roots(Path("not-executed"), tmp_path, b"synthetic-only", report)
+    assert report["B_restored_unchanged"]
+
+
+def test_aliasing_one_library_inode_is_rejected_even_with_distinct_paths(monkeypatch, tmp_path):
+    def reconstruct(binary, root, payload, row, report):
+        service = fake_reconstruction(binary, root, payload, row, report)
+        row["library_identity"] = {"device": 1, "inode": 10}
+        return service
+
+    monkeypatch.setattr(case, "reconstruct", reconstruct)
+    report = {}
+    with pytest.raises(ValueError, match="distinct owned libraries"):
+        case.run_roots(Path("not-executed"), tmp_path, b"synthetic-only", report)
+    assert report["B_restored_unchanged"]
 
 
 def test_failed_second_reconstruction_stays_primary_and_does_not_replay(monkeypatch, tmp_path):

@@ -86,6 +86,7 @@ def reconstruct(binary, root, payload_bytes, row, report):
     client, server, port = None, None, None
     row.update(root=str(root), completed=False, attempts=[])
     with owned_registry(root, row) as registry:
+        row["registry_dir"] = registry
         try:
             server = LightCraftMcpServer(
                 cli=str(binary),
@@ -97,6 +98,11 @@ def reconstruct(binary, root, payload_bytes, row, report):
             handle = server.start(install_atexit_hook=False)
             port = handle.port
             row.update(core_instance_id=server.instance_id, port=port, input_receipts=server.input_receipts)
+            row["core_service_object"] = {
+                "owner_pid": os.getpid(),
+                "python_object_id": id(server),
+                "scope": "in-process object identity only; not a managed Gateway instance ID",
+            }
             client = McpClient(handle.mcp_url())
             identity = client.request(
                 "initialize",
@@ -125,6 +131,9 @@ def reconstruct(binary, root, payload_bytes, row, report):
 
             library = server.native.owned_library.library
             row["library"] = str(library)
+            library_stat = library.stat()
+            row["library_identity"] = {"device": library_stat.st_dev, "inode": library_stat.st_ino}
+            row["native_server_info"] = server.native.server_info
             library_info_contract(native_json(call("run_command", {"command": "library.info"})), library, photos=0)
             imported = native_json(call("import", {"paths": ["original.png"]}))["imported"]
             require(len(imported) == 1 and type(imported[0]) is int, "one newly imported local photo")
@@ -187,6 +196,15 @@ def reconstruct(binary, root, payload_bytes, row, report):
                 first["parent_pid"] == second["parent_pid"] == os.getpid(),
                 "both native children belong to case process",
             )
+            require(
+                all(phase["library_info"]["path"] == str(library) for phase in phases),
+                "both actual native phases bind the same new owned library",
+            )
+            require(
+                row["native_server_info"].get("name") == "lightcraft"
+                and row["native_server_info"].get("version") == "0.14.0",
+                "actual official native metadata matches the pinned runtime",
+            )
             originals = list((library / "Originals").glob("*.png"))
             require(
                 len(originals) == 1 and originals[0].read_bytes() == payload["members"]["original.png"],
@@ -225,6 +243,9 @@ def reconstruct(binary, root, payload_bytes, row, report):
                     row["cleanup_error"] = exception_receipt(exc)
                     if not primary:
                         raise
+    # Keep the stopped service alive until both roots have completed so Python
+    # cannot reuse its object identity for the second independently built service.
+    return server
 
 
 def tree_hashes(root):
@@ -268,19 +289,26 @@ def restore(root, target, identity):
 def run_roots(binary, output, payload, report):
     root_b, root_c, offline = output / "root-b", output / "root-c", output / "root-b-offline"
     report["reconstructions"] = [{"label": "B"}, {"label": "C"}]
-    reconstruct(binary, root_b, payload, report["reconstructions"][0], report)
+    service_b = reconstruct(binary, root_b, payload, report["reconstructions"][0], report)
     identity = quarantine(root_b, offline)
     report["B_unavailable_during_C"] = False
     try:
         require(not root_b.exists(), "old absolute root B is absent before reconstruction C")
-        reconstruct(binary, root_c, payload, report["reconstructions"][1], report)
+        service_c = reconstruct(binary, root_c, payload, report["reconstructions"][1], report)
         require(not root_b.exists(), "old absolute root B stayed absent through C SDK shutdown")
         report["B_unavailable_during_C"] = True
         b, c = report["reconstructions"]
         require(
-            b["library"] != c["library"] and b["core_instance_id"] != c["core_instance_id"],
-            "two distinct libraries/Core instances",
+            b["library"] != c["library"]
+            and b["library_identity"] != c["library_identity"]
+            and b["registry_dir"] != c["registry_dir"],
+            "two distinct owned libraries and registry directories",
         )
+        require(
+            service_b is not None and service_c is not None and service_b is not service_c,
+            "two separately constructed in-process Core service objects",
+        )
+        report["separate_direct_service_objects_observed"] = True
         require_complete_state(b["complete_settings"], c["complete_settings"])
         require(b["rgba_sha256"] == c["rgba_sha256"], "all pixels equal across independent reconstruction roots")
         births = [(p["child"]["pid"], p["child"]["birth_ticks"]) for row in (b, c) for p in row["native_phases"]]

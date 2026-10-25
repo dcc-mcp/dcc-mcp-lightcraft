@@ -45,6 +45,12 @@ The case uses the existing standalone direct Core service and official SDK
 stdio child. It makes no Gateway registration or routing request. The existing
 `gateway_port=0` skips registration; it is not a Gateway safety-policy fix or a
 managed no-election contract. No shared Runtime or Gateway source is changed.
+The public managed `instance_id` is therefore nullable and is not used as a
+standalone service identity. The case retains both stopped Python service
+objects until comparison, records their process-local object identities and
+independent owned registry directories, and verifies each actual listener's
+initialization and closure. Both Core services run sequentially in one case
+process; they are not two Gateway registrations or two Core processes.
 
 ## Independent native acceptance
 
@@ -65,7 +71,8 @@ It does not repeat the old six-job qualification as new portability evidence.
    through C's final SDK shutdown. The old e414 evidence is never touched.
 5. Reconstruct independently in new root C from the same clean payload, create
    another new library and repeat the fresh-native reopen. Require four distinct
-   owned native births, different roots/libraries/Core instances, identical full
+   owned native births, different roots/libraries and separately constructed
+   in-process standalone Core services, identical full
    settings and every decoded RGB/opaque-alpha pixel. The fixed PNG bytes also
    must match the oracle. The original exposure-response thresholds remain in
    force; they are not widened to pass.
