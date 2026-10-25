@@ -40,9 +40,19 @@ class CoreClient:
         return result.get("structuredContent") or json.loads(result["content"][0]["text"])
 
     def tool(self, suffix):
-        names = [tool["name"] for tool in self.rpc("tools/list", {})["tools"]]
+        names, cursor, seen = [], None, set()
+        for _ in range(32):
+            result = self.rpc("tools/list", {"cursor": cursor} if cursor else {})
+            names.extend(tool["name"] for tool in result["tools"])
+            cursor = result.get("nextCursor")
+            if not cursor:
+                break
+            assert cursor not in seen, "Core tools/list repeated its pagination cursor"
+            seen.add(cursor)
+        else:
+            raise AssertionError("Core tool discovery exceeds 32 pages")
         matches = [name for name in names if name == suffix or name.endswith("__" + suffix)]
-        assert len(matches) == 1, matches
+        assert len(matches) == 1, {"matches": matches, "actual_names": names}
         return matches[0]
 
 
