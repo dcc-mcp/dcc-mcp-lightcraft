@@ -1,0 +1,37 @@
+{
+  "repository": "storytold/lightcraft",
+  "tag": "v0.14.0",
+  "source_commit": "03c88c166c054c009db2a47187d59991f6232b85",
+  "archive": "lightcraft-0.14.0-linux-x86_64.tar.gz",
+  "archive_bytes": 110659593,
+  "archive_sha256": "b8233b9373d6e99b1180c1c39fdcb13d49c441f80092770831fab195c4c4fda2",
+  "checksum_file_sha256": "70180a79ea0d7882b98dfbed5fedf0637642f34c165e242fd0c79f7d6cddfcf7",
+  "cli_member": "lightcraft-0.14.0-linux-x86_64/bin/lightcraft-cli",
+  "cli_bytes": 105156208,
+  "cli_sha256": "746152e432ecde6618101428f5954e3cdb2a3c2c5169ea66786ea52da658e353",
+  "license_receipts": {
+    "LICENSE-MIT": "1470a5d44a88a9d385d9530763ea411ca199670d07f561a61d54256323972b92",
+    "LICENSE-APACHE": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+    "NOTICE": "ba046cb4c82a1373805e0de9b023dbe33f82e9ea63670a1872bed644c4537007"
+  },
+  "launch_arguments": [
+    "mcp",
+    "--headless",
+    "--compact",
+    "--library",
+    "<FRESH_PROCESS_OWNED_LIBRARY>"
+  ],
+  "process_local_environment": {
+    "LIGHTCRAFT_CONFIG_DIR": "<FRESH_PROCESS_OWNED_CONFIG>",
+    "TMPDIR": "<OWNED_TEMP>",
+    "TMP": "<OWNED_TEMP>",
+    "TEMP": "<OWNED_TEMP>"
+  },
+  "vendor_executed_during_source_audit": false,
+  "notes": [
+    "Only original code-generated PNG import/copy, exposure and PNG export qualify this slice. No RAW corpus, GUI, models, remote denoise or existing catalog.",
+    "MIT OR Apache-2.0 root code; NOTICE retains separate font/component/model/trademark terms.",
+    "No automation root flags exist in this released CLI. Product policy and owned-file guards are not an OS sandbox.",
+    "Archive/source hashes were read and the unique bounded regular CLI member was streamed for hashing, never executed or installed locally."
+  ]
+}
