@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "release-please--branches--**"]
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.9", "3.11", "3.12"]
+        exclude:
+          - os: windows-latest
+            python-version: "3.9"
+          - os: macos-latest
+            python-version: "3.9"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m pytest
+        env:
+          DCC_MCP_LOG_DIR: ${{ runner.temp }}/dcc-mcp-logs
+
+  lint-build:
+    name: Lint and package build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev]"
+      - run: ruff check src tests scripts
+      - run: ruff format --check src tests scripts
+      # Validate a real Install SOP report, not a fixture: the report is built
+      # from a live doctor run and pushed through Core's schema validator. A
+      # schema that ships but never executes is how a wrong value reached a
+      # release in the incident this gate exists to prevent.
+      - name: Validate a real Install SOP report
+        run: python -c "from dcc_mcp_lightcraft.install_report import validated_report; validated_report(); print('install SOP report is valid')"
+      - run: python -m pip install "hatchling==1.32.0" build twine
+      - run: python -m build --no-isolation
+      - run: python -m twine check dist/*
+
+  native-cli:
+    name: Official Linux CLI contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LC_VERSION: "0.22.0"
+      LC_SHA256: "103b3178047be768d29f88616308604a3474c305575bd42f922103939f15246c"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev]"
+      - name: Download and verify the official LightCraft Linux runtime
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 2 "https://github.com/storytold/lightcraft/releases/download/v${LC_VERSION}/lightcraft-${LC_VERSION}-linux-x86_64.tar.gz" -o "${RUNNER_TEMP}/lightcraft.tar.gz"
+          echo "${LC_SHA256}  ${RUNNER_TEMP}/lightcraft.tar.gz" | sha256sum -c -
+          mkdir -p "${RUNNER_TEMP}/lightcraft"
+          tar -xzf "${RUNNER_TEMP}/lightcraft.tar.gz" -C "${RUNNER_TEMP}/lightcraft"
+      - name: Exercise the genuine CLI command and control surfaces
+        run: python scripts/native_cli_contract.py --cli-dir "${RUNNER_TEMP}/lightcraft/lightcraft-${LC_VERSION}-linux-x86_64" --output evidence/native-cli-ci
+        env:
+          DCC_MCP_LOG_DIR: ${{ runner.temp }}/dcc-mcp-logs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lightcraft-native-cli-evidence
+          path: evidence/native-cli-ci/
+          retention-days: 14
