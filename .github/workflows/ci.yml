@@ -30,6 +30,13 @@ jobs:
             python-version: "3.9"
           - os: macos-latest
             python-version: "3.9"
+          # ubuntu-latest no longer publishes a Python 3.9 interpreter build.
+          - os: ubuntu-latest
+            python-version: "3.9"
+        include:
+          # Keep Python 3.9 on an image with a published interpreter build.
+          - os: ubuntu-24.04
+            python-version: "3.9"
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
