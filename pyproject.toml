@@ -21,9 +21,9 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Topic :: Multimedia :: Graphics",
 ]
-# Core 0.20.44+ is the tested registry, Skill and readiness contract.
+# Core 0.22.2+ is the minimum supported registry, Skill and readiness contract.
 # The control channel and CLI transport use only the Python standard library.
-dependencies = ["dcc-mcp-core>=0.20.44,<1.0.0"]
+dependencies = ["dcc-mcp-core>=0.22.2,<1.0.0"]
 
 [project.optional-dependencies]
 dev = ["build>=1.2", "pytest>=8", "ruff>=0.8", "twine>=6"]

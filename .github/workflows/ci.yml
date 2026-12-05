@@ -2,7 +2,6 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
   push:
     branches: [main, "release-please--branches--**"]
   schedule:
@@ -59,6 +58,10 @@ jobs:
       - run: python -m pip install -e ".[dev]"
       - run: ruff check src tests scripts
       - run: ruff format --check src tests scripts
+      - name: Docs contract
+        run: |
+          set -euo pipefail
+          python -c "import pathlib, sys, urllib.request; target = pathlib.Path('docs_lint.py'); target.write_bytes(urllib.request.urlopen('https://raw.githubusercontent.com/dcc-mcp/dcc-mcp-core/main/scripts/docs_lint.py', timeout=30).read()); sys.argv = ['docs_lint.py', 'README.md', '--check-symbols', '--fail-on', 'warning']; exec(compile(target.read_bytes(), str(target), 'exec'), {'__name__': '__main__'})"
       # Validate a real Install SOP report, not a fixture: the report is built
       # from a live doctor run and pushed through Core's schema validator. A
       # schema that ships but never executes is how a wrong value reached a

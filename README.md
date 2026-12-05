@@ -49,8 +49,40 @@ install this package.
 
 ## Quick start
 
+Install and enable the adapter with the DCC-MCP CLI. This is the supported
+path for every DCC-MCP adapter; direct pip installs remain available for
+development and container builds.
+
 ```bash
-python -m pip install dcc-mcp-lightcraft
+# Linux / macOS
+curl -fL https://raw.githubusercontent.com/dcc-mcp/dcc-mcp-cli/main/scripts/install-cli.sh -o install-cli.sh
+cat install-cli.sh
+sh ./install-cli.sh
+```
+
+```powershell
+# Windows PowerShell
+Invoke-WebRequest https://raw.githubusercontent.com/dcc-mcp/dcc-mcp-cli/main/scripts/install-cli.ps1 -OutFile .\install-cli.ps1
+Get-Content -Raw .\install-cli.ps1
+& .\install-cli.ps1
+```
+
+Keep the CLI current with `dccmcp update check` and `dccmcp update apply`.
+Discover the adapter before executing an installation; review the returned
+JSON plan first:
+
+```bash
+dccmcp dcc-types
+dccmcp list
+dccmcp search --query "lightcraft photo exposure" --dcc-type lightcraft
+dccmcp describe <tool-slug>
+dccmcp install --dcc-type lightcraft --json
+dccmcp install --dcc-type lightcraft --execute --json
+```
+
+After installation, check the adapter and start its MCP server:
+
+```bash
 python -m dcc_mcp_lightcraft.doctor --json
 dcc-mcp-lightcraft serve
 ```
@@ -72,6 +104,9 @@ needed; the adapter never invents a token handshake.
 | `LIGHTCRAFT_LIBRARY` | Optional default library path |
 
 ## Development
+
+Direct source installs are for development only; production users should use
+the `dccmcp` commands above.
 
 ```bash
 python -m pip install -e ".[dev]"
