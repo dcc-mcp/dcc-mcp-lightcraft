@@ -1,0 +1,145 @@
+tools:
+  - name: library_info
+    description: >-
+      Inspect a LightCraft library (a folder containing catalog.snap and
+      catalog.log) through the headless CLI. LightCraft has no per-document
+      .lcraft file; library state is read with the library.info command.
+    input_schema:
+      type: object
+      properties:
+        library:
+          type: string
+          description: Optional path to the library folder to inspect; omit for the default demo library.
+      additionalProperties: false
+    output_schema: {type: object}
+    read_only: true
+    destructive: false
+    idempotent: true
+    execution: sync
+    affinity: any
+    timeout_hint_secs: 60
+    source_file: scripts/library_info.py
+  - name: list_lightcraft_commands
+    description: >-
+      List the engine command table the installed LightCraft publishes. Call this
+      instead of assuming a command exists: the table is read from the host at
+      call time and grows between upstream releases.
+    input_schema:
+      type: object
+      properties: {}
+      additionalProperties: false
+    output_schema: {type: object}
+    read_only: true
+    destructive: false
+    idempotent: true
+    execution: sync
+    affinity: any
+    timeout_hint_secs: 60
+    source_file: scripts/list_lightcraft_commands.py
+  - name: list_lightcraft_controls
+    description: >-
+      List develop-control ids and ranges reported by lightcraft-cli. Control
+      ids come from the installed host and are never mirrored in this adapter.
+    input_schema:
+      type: object
+      properties: {}
+      additionalProperties: false
+    output_schema: {type: object}
+    read_only: true
+    destructive: false
+    idempotent: true
+    execution: sync
+    affinity: any
+    timeout_hint_secs: 60
+    source_file: scripts/list_lightcraft_controls.py
+  - name: list_control_methods
+    description: >-
+      List the methods the running LightCraft desktop app exposes over its control
+      channel. Requires the app started with `--control <port>`; the headless CLI
+      does not implement a methods command.
+    input_schema:
+      type: object
+      properties: {}
+      additionalProperties: false
+    output_schema: {type: object}
+    read_only: true
+    destructive: false
+    idempotent: true
+    execution: sync
+    affinity: any
+    timeout_hint_secs: 60
+    source_file: scripts/list_control_methods.py
+  - name: ui_screenshot
+    description: >-
+      Capture the running LightCraft window. Requires the desktop app started with
+      `--control <port>`; fails with guidance when no instance is attached.
+    input_schema:
+      type: object
+      properties: {}
+      additionalProperties: true
+    output_schema: {type: object}
+    read_only: true
+    destructive: false
+    idempotent: false
+    execution: sync
+    # This is an external control-channel socket client, not embedded host Python.
+    affinity: any
+    timeout_hint_secs: 60
+    source_file: scripts/ui_screenshot.py
+  - name: ui_inspect
+    description: >-
+      Inspect the running LightCraft UI tree. Requires the desktop app started
+      with `--control <port>`.
+    input_schema:
+      type: object
+      properties: {}
+      additionalProperties: true
+    output_schema: {type: object}
+    read_only: true
+    destructive: false
+    idempotent: true
+    execution: sync
+    # This is an external control-channel socket client, not embedded host Python.
+    affinity: any
+    timeout_hint_secs: 60
+    source_file: scripts/ui_inspect.py
+  - name: execute_lightcraft_command_batch
+    description: >-
+      Run a bounded sequence of LightCraft engine commands in one headless CLI
+      session. Discover valid command ids and their parameter names with
+      list_lightcraft_commands first; LightCraft is library-centric, so commands
+      inspect or edit a library rather than an in-memory document. Command ids are
+      not hardcoded here. A failed step does not stop later steps and is never
+      retried automatically, since an earlier step may already have changed a
+      library.
+    input_schema:
+      type: object
+      additionalProperties: false
+      required:
+      - steps
+      properties:
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 32
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - command
+            - params
+            properties:
+              command:
+                type: string
+                pattern: ^[A-Za-z][A-Za-z0-9._-]{0,63}$
+              params:
+                type: object
+    output_schema:
+      type: object
+    read_only: false
+    destructive: false
+    idempotent: false
+    execution: sync
+    affinity: any
+    timeout_hint_secs: 150
+    source_file: scripts/execute_lightcraft_command_batch.py
