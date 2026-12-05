@@ -5,7 +5,7 @@ description: >-
   tables the installed LightCraft publishes, and drive the running LightCraft
   desktop app.
 license: MIT
-compatibility: "LightCraft CLI with runtime-discovered capabilities; dcc-mcp-core 0.20.44+"
+compatibility: "LightCraft CLI with runtime-discovered capabilities; dcc-mcp-core 0.22.2+"
 allowed-tools: "python"
 metadata:
   dcc-mcp:
