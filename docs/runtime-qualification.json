@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "adapter": {
+    "package": "dcc-mcp-lightcraft",
+    "version": "0.3.0",
+    "requires_python": ">=3.9",
+    "core_requirement": ">=0.22.2,<1.0.0",
+    "default_transport": "stdlib-only (CliTransport + ControlChannel)",
+    "optional_mcp_extra": "mcp>=1.30,<2; python_version >= '3.10'"
+  },
+  "upstream": {
+    "repository": "storytold/lightcraft",
+    "tag": "v0.24.0",
+    "source_commit": "3fce8cc399e982319f362c7d819221fd1b379562",
+    "published_at": "2026-12-25T01:25:28Z",
+    "checksums_file_sha256": "f56734a76ae198093e44f2de834cf56a010974cce3f135be5a42ad729ac66f6a",
+    "catalog_format": 30,
+    "catalog_format_upgraded_from": 17,
+    "catalog_upgrade_one_way": true,
+    "rfc_0052_headless_coverage": {
+      "source": "docs/parity-checklist.md@v0.24.0",
+      "yes": 197,
+      "no": 0,
+      "no_breakdown": {
+        "window": 0,
+        "os": 0,
+        "engine_gap": 0
+      },
+      "partial": 0,
+      "unknown": 392,
+      "total": 589
+    },
+    "release_assets": {
+      "lightcraft-0.24.0-linux-x86_64.tar.gz": {
+        "bytes": 174132499,
+        "sha256": "d350154b80d9f28b03f3f7df3d3d252c425a5934005fcee23aed6d1609739f87"
+      },
+      "lightcraft-0.24.0-windows-x64-portable.zip": {
+        "bytes": 174732312,
+        "sha256": "c5e574d2b5740d30c55ae7b29ebeb6f2adaf0d97d76cd411c7b24b4f3256158b"
+      },
+      "lightcraft-cli-0.24.0-macos-aarch64.zip": {
+        "bytes": 86523957,
+        "sha256": "6aaa4e06483a172adabf41d6c2b060522529f57269077aafeb646368af6fe50a"
+      },
+      "lightcraft-cli-0.24.0-macos-x86_64.zip": {
+        "bytes": 90713710,
+        "sha256": "0319e70ec6ada68621fbfcaf616ddcdd8050946011c47f6372443db6f4dffa89"
+      },
+      "lightcraft-cli-0.24.0-macos-universal.zip": {
+        "bytes": 177166072,
+        "sha256": "86146f61052007796b433d8e8e06a5de44379bbfa70c9699af7afe283fcfad53"
+      }
+    }
+  },
+  "qualification_status": "pending_native_cli_verification",
+  "prior_ci_verified_upstream_tag": "v0.22.0",
+  "checks": {
+    "unit_and_boundary_tests": "verified_locally",
+    "upstream_release_metadata_and_sha256": "verified_from_release_api_and_checksums",
+    "native_cli_commands_and_controls_v0_24_0": "pending_ci",
+    "native_cli_owned_library_info_v0_24_0": "pending_ci",
+    "native_cli_help_lists_mcp_v0_24_0": "pending_ci",
+    "develop_control_exposure_round_trip_live_v0_24_0": "pending_ci",
+    "lightcraft_cli_mcp_initialize_v0_24_0": "pending_ci",
+    "desktop_control_channel_ui_v0_24_0": "not_verified"
+  },
+  "notes": [
+    "No automation read/write-root flags exist in lightcraft-cli; OwnedLibrary isolates fresh library/config/temp directories and verifies directory and lock-file boundaries (including catalog.lock identity) but is not an OS sandbox.",
+    "Upstream v0.24.0 upgrades catalog format from 17 to 30; v0.23.0 and earlier refuse to open upgraded libraries.",
+    "Upstream v0.24.0 (#2551) restricts control-channel and MCP Edit In actions to the editor configured in Settings or PhotoCraft.",
+    "lightcraft-cli mcp is documented upstream as stdio JSON-RPC 2.0 (protocol 2025-06-18; 2025-03-26 and 2024-11-05 accepted) with open-window, headless, and connect modes; the subcommand does not accept --help.",
+    "An earlier CI native-cli run confirmed lightcraft-cli 0.24.0 checksum, commands (487), controls (159 including light.exposure), and isolated library.info; live exposure round trip and MCP initialize handshake are wired in scripts/native_cli_contract.py and pending a green CI run on this PR head."
+  ]
+}

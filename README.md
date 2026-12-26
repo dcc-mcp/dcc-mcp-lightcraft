@@ -103,6 +103,41 @@ needed; the adapter never invents a token handshake.
 | `LIGHTCRAFT_CONFIG_DIR` | Optional settings-directory override |
 | `LIGHTCRAFT_LIBRARY` | Optional default library path |
 
+## Compatibility and qualification scope
+
+`dcc-mcp-lightcraft` `0.3.0` is **alpha** (`Development Status :: 3 - Alpha`). It
+supersedes the early `0.1.0.dev0` SDK-required draft prototype while preserving
+its owned-library isolation and qualification-receipt contract on top of the
+stdlib-only `CliTransport` and `ControlChannel` surfaces (`requires-python >=3.9`,
+`dcc-mcp-core>=0.22.2,<1.0.0`).
+
+- **Target upstream release:** [storytold/lightcraft `v0.24.0`](https://github.com/storytold/lightcraft/releases/tag/v0.24.0)
+  (catalog format `30`, one-way upgrade from `17`; older releases refuse to open
+  upgraded libraries; upstream `#2551` restricts `Edit In` automation to the
+  editor configured in Settings or PhotoCraft).
+- **Upstream headless coverage snapshot (RFC-0052):** `197 yes`, `0 no`,
+  `0 partial`, `392 unknown` across `589` rows in upstream's
+  [parity checklist](https://github.com/storytold/lightcraft/blob/v0.24.0/docs/parity-checklist.md)
+  at `v0.24.0`.
+- **Qualification receipt:** See [runtime-qualification.json](docs/runtime-qualification.json)
+  for pinned release hashes, adapter contract details, and exact verification
+  status.
+- **Verified vs. unverified scope:**
+  - Prior CI contract runs verified `lightcraft-cli` `v0.22.0` discovery
+    (`commands --json`, `controls --json`) and `library.info`; the initial
+    `v0.24.0` CI contract run confirmed binary checksum, `commands` (`487`),
+    `controls` (`159`, including `light.exposure`), and isolated `library.info`.
+  - `v0.24.0` live discovery, isolated `library.info` (`persistent: true`),
+    `develop.set`/`develop.get` exposure round trip via `--import`, top-level
+    `--help` listing `mcp`, and `lightcraft-cli mcp --headless` JSON-RPC 2.0
+    `initialize` handshake are wired in the `native-cli` job in the
+    [CI workflow](.github/workflows/ci.yml) and awaiting a green CI run.
+  - Not yet live-verified on `v0.24.0`: desktop `--control` UI actions, RAW
+    camera corpus, Lightroom catalog parity, ICC/OCIO equivalence, and optional
+    AI models/weights.
+- **Catalog registration:** Tracked separately in `dcc-mcp-core` rather than in
+  this repository.
+
 ## Development
 
 Direct source installs are for development only; production users should use
