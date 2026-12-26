@@ -29,6 +29,7 @@ easy to copy wrong:
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -68,16 +69,24 @@ class CliTransport:
     def binary(self) -> str:
         return self._binary
 
-    def run(self, args: list[str], *, timeout_secs: float | None = None) -> str:
+    def run(
+        self,
+        args: list[str],
+        *,
+        timeout_secs: float | None = None,
+        env: dict[str, str] | None = None,
+    ) -> str:
         """Run one subcommand and return its stdout, raising on a non-zero exit."""
         command = [self._binary, *args]
         applied = self._timeout_secs if timeout_secs is None else timeout_secs
+        run_env = None if env is None else {**os.environ, **env}
         try:
             completed = subprocess.run(
                 command,
                 capture_output=True,
                 text=True,
                 timeout=applied,
+                env=run_env,
                 check=False,
             )
         except subprocess.TimeoutExpired as exc:
@@ -117,22 +126,38 @@ class CliTransport:
                 return [item for item in controls if isinstance(item, dict)]
         return []
 
-    def run_command(self, command_id: str, params: dict[str, Any] | None = None) -> Any:
+    def run_command(
+        self,
+        command_id: str,
+        params: dict[str, Any] | None = None,
+        *,
+        library: str | Path | None = None,
+        env: dict[str, str] | None = None,
+    ) -> Any:
         """Run one engine command in a fresh headless session.
 
         ``run`` prints one JSON line per command. Values are passed as
         ``key=value`` words, where values that parse as JSON keep their type and
         everything else stays a string -- exactly the CLI's own rule.
         """
-        args = ["run", command_id]
+        args = ["run"]
+        if library is not None:
+            args += ["--library", str(library)]
+        args.append(command_id)
         # ``key=value`` words attach to the command that precedes them; putting
         # them before the id makes the CLI treat the first one as a command id.
         for key, value in (params or {}).items():
             args.append(f"{key}={_encode_value(value)}")
-        output = self.run(args)
+        output = self.run(args, env=env)
         return _parse_run_result(output, command_id, self._binary)
 
-    def library_info(self, library: str | Path | None = None, *, demo: bool = False) -> dict[str, Any]:
+    def library_info(
+        self,
+        library: str | Path | None = None,
+        *,
+        demo: bool = False,
+        env: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
         """Inspect a library with ``library.info`` in a fresh headless session."""
         args = ["run"]
         if demo:
@@ -140,7 +165,7 @@ class CliTransport:
         elif library is not None:
             args += ["--library", str(library)]
         args.append("library.info")
-        output = self.run(args)
+        output = self.run(args, env=env)
         result = _parse_run_result(output, "library.info", self._binary)
         if not isinstance(result, dict):
             raise CliError("library.info returned a non-object result")

@@ -19,13 +19,19 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from dcc_mcp_lightcraft.cli_transport import CliTransport  # noqa: E402
+from dcc_mcp_lightcraft.cli_transport import CliError, CliTransport  # noqa: E402
+from dcc_mcp_lightcraft.owned_library import (  # noqa: E402
+    OwnedLibrary,
+    ensure_healthy_library_info,
+    find_exposure_control,
+)
 
 
 class Contract:
@@ -69,6 +75,14 @@ def main() -> int:
     contract.check("cli_is_file", cli.is_file(), str(cli))
     transport = CliTransport(cli)
 
+    try:
+        version = transport.run(["--version"]).strip()
+    except CliError as exc:
+        version = None
+        contract.check("cli_version_reported", False, str(exc))
+    else:
+        contract.check("cli_version_reported", bool(version), version)
+
     commands = transport.commands()
     contract.check("commands_nonempty", bool(commands), len(commands))
     contract.check(
@@ -80,16 +94,41 @@ def main() -> int:
 
     controls = transport.controls()
     contract.check("controls_list_shape", isinstance(controls, list), len(controls))
+    exposure_control = find_exposure_control(controls)
+    contract.check(
+        "exposure_control_discovered",
+        exposure_control is not None,
+        exposure_control.get("id") if isinstance(exposure_control, dict) else None,
+    )
 
     info = transport.library_info()
     contract.check("library_info_object", isinstance(info, dict), type(info).__name__)
 
+    with tempfile.TemporaryDirectory(prefix="lightcraft-contract-") as workspace:
+        owned = OwnedLibrary(workspace)
+        owned_info = transport.library_info(owned.library, env=owned.env())
+        owned.verify_boundaries()
+        ensure_healthy_library_info(owned_info)
+        contract.check("owned_library_info_object", isinstance(owned_info, dict), type(owned_info).__name__)
+
+    try:
+        mcp_help = transport.run(["mcp", "--help"]).strip()
+    except CliError as exc:
+        mcp_help_ok = False
+        mcp_help_detail = str(exc)
+    else:
+        mcp_help_ok = bool(mcp_help)
+        mcp_help_detail = f"{len(mcp_help)} chars"
+    contract.check("mcp_help_available", mcp_help_ok, mcp_help_detail)
+
     report = {
         "ok": contract.ok,
         "cli": str(cli),
+        "cli_version": version,
         "checks": contract.checks,
         "command_count": len(commands),
         "control_count": len(controls),
+        "exposure_control_id": exposure_control.get("id") if isinstance(exposure_control, dict) else None,
     }
     (output / "contract.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 

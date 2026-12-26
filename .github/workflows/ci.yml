@@ -77,8 +77,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      LC_VERSION: "0.22.0"
-      LC_SHA256: "103b3178047be768d29f88616308604a3474c305575bd42f922103939f15246c"
+      LC_VERSION: "0.24.0"
+      LC_SHA256: "d350154b80d9f28b03f3f7df3d3d252c425a5934005fcee23aed6d1609739f87"
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
