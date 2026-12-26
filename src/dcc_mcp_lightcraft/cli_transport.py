@@ -132,6 +132,7 @@ class CliTransport:
         params: dict[str, Any] | None = None,
         *,
         library: str | Path | None = None,
+        import_path: str | Path | None = None,
         env: dict[str, str] | None = None,
     ) -> Any:
         """Run one engine command in a fresh headless session.
@@ -143,6 +144,8 @@ class CliTransport:
         args = ["run"]
         if library is not None:
             args += ["--library", str(library)]
+        if import_path is not None:
+            args += ["--import", str(import_path)]
         args.append(command_id)
         # ``key=value`` words attach to the command that precedes them; putting
         # them before the id makes the CLI treat the first one as a command id.

@@ -60,16 +60,16 @@
     "upstream_release_metadata_and_sha256": "verified_from_release_api_and_checksums",
     "native_cli_commands_and_controls_v0_24_0": "pending_ci",
     "native_cli_owned_library_info_v0_24_0": "pending_ci",
-    "native_cli_mcp_help_v0_24_0": "pending_ci",
-    "develop_control_exposure_round_trip_live_v0_24_0": "not_verified",
-    "lightcraft_cli_mcp_session_behavior_v0_24_0": "not_verified",
+    "native_cli_help_lists_mcp_v0_24_0": "pending_ci",
+    "develop_control_exposure_round_trip_live_v0_24_0": "pending_ci",
+    "lightcraft_cli_mcp_initialize_v0_24_0": "pending_ci",
     "desktop_control_channel_ui_v0_24_0": "not_verified"
   },
   "notes": [
-    "No automation read/write-root flags exist in lightcraft-cli; OwnedLibrary isolates fresh library/config/temp directories and verifies directory and lock-file boundaries but is not an OS sandbox.",
+    "No automation read/write-root flags exist in lightcraft-cli; OwnedLibrary isolates fresh library/config/temp directories and verifies directory and lock-file boundaries (including catalog.lock identity) but is not an OS sandbox.",
     "Upstream v0.24.0 upgrades catalog format from 17 to 30; v0.23.0 and earlier refuse to open upgraded libraries.",
     "Upstream v0.24.0 (#2551) restricts control-channel and MCP Edit In actions to the editor configured in Settings or PhotoCraft.",
-    "lightcraft-cli mcp is documented upstream as stdio JSON-RPC 2.0 (protocol 2025-06-18; 2025-03-26 and 2024-11-05 accepted) with open-window, headless, and connect modes.",
-    "Live v0.24.0 CLI execution is pinned in .github/workflows/ci.yml (native-cli job) and has not yet been executed on this machine."
+    "lightcraft-cli mcp is documented upstream as stdio JSON-RPC 2.0 (protocol 2025-06-18; 2025-03-26 and 2024-11-05 accepted) with open-window, headless, and connect modes; the subcommand does not accept --help.",
+    "An earlier CI native-cli run confirmed lightcraft-cli 0.24.0 checksum, commands (487), controls (159 including light.exposure), and isolated library.info; live exposure round trip and MCP initialize handshake are wired in scripts/native_cli_contract.py and pending a green CI run on this PR head."
   ]
 }

@@ -124,11 +124,15 @@ stdlib-only `CliTransport` and `ControlChannel` surfaces (`requires-python >=3.9
   status.
 - **Verified vs. unverified scope:**
   - Prior CI contract runs verified `lightcraft-cli` `v0.22.0` discovery
-    (`commands --json`, `controls --json`) and `library.info`.
-  - `v0.24.0` is pinned in the `native-cli` job in the
-    [CI workflow](.github/workflows/ci.yml) and awaiting live CI execution.
-  - Not yet live-verified on `v0.24.0`: develop-control exposure round trip,
-    `lightcraft-cli mcp` session behavior, desktop `--control` UI actions, RAW
+    (`commands --json`, `controls --json`) and `library.info`; the initial
+    `v0.24.0` CI contract run confirmed binary checksum, `commands` (`487`),
+    `controls` (`159`, including `light.exposure`), and isolated `library.info`.
+  - `v0.24.0` live discovery, isolated `library.info` (`persistent: true`),
+    `develop.set`/`develop.get` exposure round trip via `--import`, top-level
+    `--help` listing `mcp`, and `lightcraft-cli mcp --headless` JSON-RPC 2.0
+    `initialize` handshake are wired in the `native-cli` job in the
+    [CI workflow](.github/workflows/ci.yml) and awaiting a green CI run.
+  - Not yet live-verified on `v0.24.0`: desktop `--control` UI actions, RAW
     camera corpus, Lightroom catalog parity, ICC/OCIO equivalence, and optional
     AI models/weights.
 - **Catalog registration:** Tracked separately in `dcc-mcp-core` rather than in

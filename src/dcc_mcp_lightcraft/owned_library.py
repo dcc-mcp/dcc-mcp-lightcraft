@@ -69,6 +69,7 @@ class OwnedLibrary:
             for directory in (self._workspace, self._private, self._library, self._config, self._exports, self._temp)
         }
         self._seen_lock_files: set[str] = set()
+        self._catalog_lock_identity: tuple[int, int] | None = None
 
     @property
     def workspace(self) -> Path:
@@ -116,6 +117,12 @@ class OwnedLibrary:
                 metadata = candidate.lstat()
                 if not stat.S_ISREG(metadata.st_mode) or stat.S_ISLNK(metadata.st_mode):
                     raise OwnedLibraryError(f"lock entry must be a plain regular file: {name}")
+                if name == "catalog.lock":
+                    identity = (metadata.st_dev, metadata.st_ino)
+                    if self._catalog_lock_identity is None:
+                        self._catalog_lock_identity = identity
+                    elif identity != self._catalog_lock_identity:
+                        raise OwnedLibraryError("catalog.lock identity changed after creation")
                 self._seen_lock_files.add(name)
             elif name == "catalog.lock" and name in self._seen_lock_files:
                 raise OwnedLibraryError("catalog.lock was removed after creation")
@@ -176,11 +183,22 @@ def _validate_exposure_value(value: Any, control: dict[str, Any] | None = None) 
     return number
 
 
+def _extract_control_value(payload: Any, control_id: str) -> Any:
+    """Resolve a dotted develop-control id from a nested ``develop.get`` payload."""
+    current = payload
+    for part in control_id.split("."):
+        if not isinstance(current, dict) or part not in current:
+            return None
+        current = current[part]
+    return current
+
+
 def run_exposure_round_trip(
     transport: CliTransport,
     owned: OwnedLibrary,
     *,
     exposure_value: float,
+    import_path: str | Path | None = None,
     set_command: str | None = None,
     get_command: str | None = None,
 ) -> dict[str, Any]:
@@ -189,6 +207,9 @@ def run_exposure_round_trip(
     Command and control identifiers are read from the host at call time. If the
     installed CLI does not expose both a usable exposure control and set/get
     commands, the workflow returns ``status: "skipped"`` rather than guessing.
+    When ``import_path`` is provided, it is passed via ``--import`` to both
+    invocations so ``develop.set`` has an active photo and ``develop.get``
+    re-selects that same photo to verify persistence on disk.
     """
     owned.verify_boundaries()
     env = owned.env()
@@ -202,16 +223,18 @@ def run_exposure_round_trip(
     ensure_healthy_library_info(before_info)
     owned.verify_boundaries()
 
-    resolved_set = set_command or ("develop.set" if "develop.set" in command_ids else None)
-    resolved_get = get_command or ("develop.get" if "develop.get" in command_ids else None)
-    if exposure_control is None or resolved_set is None or resolved_get is None:
+    resolved_set = set_command or "develop.set"
+    resolved_get = get_command or "develop.get"
+    set_available = resolved_set in command_ids
+    get_available = resolved_get in command_ids
+    if exposure_control is None or not set_available or not get_available:
         return {
             "ok": True,
             "status": "skipped",
             "reason": "host did not advertise an exposure control and develop set/get commands",
             "exposure_control": exposure_control,
-            "set_command": resolved_set,
-            "get_command": resolved_get,
+            "set_command": resolved_set if set_available else None,
+            "get_command": resolved_get if get_available else None,
             "library_info_before": before_info,
             "retry_safe": False,
         }
@@ -222,12 +245,14 @@ def run_exposure_round_trip(
             resolved_set,
             {"control": control_id, "value": target_value},
             library=owned.library,
+            import_path=import_path,
             env=env,
         )
         get_result = transport.run_command(
             resolved_get,
-            {"control": control_id},
+            None,
             library=owned.library,
+            import_path=import_path,
             env=env,
         )
         after_info = transport.library_info(owned.library, env=env)
@@ -236,7 +261,7 @@ def run_exposure_round_trip(
         raise OwnedLibraryError(f"exposure round trip failed without automatic retry: {exc}") from exc
     owned.verify_boundaries()
 
-    readback = get_result.get("value") if isinstance(get_result, dict) else get_result
+    readback = _extract_control_value(get_result, control_id)
     matched = (
         isinstance(readback, (int, float))
         and not isinstance(readback, bool)

@@ -148,11 +148,26 @@ def test_cli_transport_env_isolation_does_not_mutate_os_environ(tmp_path: Path) 
     assert os.environ.get("LIGHTCRAFT_CONFIG_DIR") == prior
 
 
+def test_owned_library_detects_replaced_catalog_lock(tmp_path: Path) -> None:
+    owned = OwnedLibrary(tmp_path)
+    lock_file = owned.library / "catalog.lock"
+    lock_file.write_text("first", encoding="utf-8")
+    owned.verify_boundaries()
+
+    replacement = tmp_path / "replacement.lock"
+    replacement.write_text("second", encoding="utf-8")
+    os.replace(replacement, lock_file)
+    with pytest.raises(OwnedLibraryError, match="identity changed"):
+        owned.verify_boundaries()
+
+
 def test_exposure_round_trip_with_fake_cli(tmp_path: Path) -> None:
     workspace = tmp_path / "workspace"
     workspace.mkdir()
+    sample_png = workspace / "sample.png"
+    sample_png.write_bytes(b"\x89PNG\r\n\x1a\n")
     state_file = tmp_path / "state.json"
-    state_file.write_text(json.dumps({"exposure": 0.0}), encoding="utf-8")
+    state_file.write_text(json.dumps({"exposure": 0.0, "imported": []}), encoding="utf-8")
     cli = _make_fake_cli(
         tmp_path,
         "import json, os, pathlib, sys\n"
@@ -165,9 +180,15 @@ def test_exposure_round_trip_with_fake_cli(tmp_path: Path) -> None:
         "elif args and args[0] == 'run':\n"
         "    rest = args[1:]\n"
         "    lib = None\n"
-        "    if rest[:1] == ['--library']:\n"
-        "        lib = pathlib.Path(rest[1])\n"
-        "        rest = rest[2:]\n"
+        "    imports = []\n"
+        "    while rest and rest[0].startswith('--'):\n"
+        "        flag = rest.pop(0)\n"
+        "        if flag == '--library':\n"
+        "            lib = pathlib.Path(rest.pop(0))\n"
+        "        elif flag == '--import':\n"
+        "            imports.append(rest.pop(0))\n"
+        "        else:\n"
+        "            raise SystemExit(2)\n"
         "    cmd = rest[0]\n"
         "    params = {}\n"
         "    for item in rest[1:]:\n"
@@ -176,32 +197,114 @@ def test_exposure_round_trip_with_fake_cli(tmp_path: Path) -> None:
         "            params[k] = json.loads(v)\n"
         "        except json.JSONDecodeError:\n"
         "            params[k] = v\n"
+        "    data = json.loads(state_path.read_text(encoding='utf-8'))\n"
         "    if cmd == 'library.info':\n"
         "        assert os.environ.get('LIGHTCRAFT_CONFIG_DIR')\n"
-        "        if lib is not None:\n"
+        "        if lib is not None and not (lib / 'catalog.lock').exists():\n"
         "            (lib / 'catalog.lock').write_text('', encoding='utf-8')\n"
         "        print(json.dumps({'command': cmd, 'ok': True, 'result': {'persistent': True}}))\n"
         "    elif cmd == 'develop.set':\n"
-        "        data = json.loads(state_path.read_text(encoding='utf-8'))\n"
+        "        assert imports, 'develop.set requires --import to select an active photo'\n"
+        "        assert params['control'] == 'light.exposure'\n"
+        "        for p in imports:\n"
+        "            if p not in data['imported']:\n"
+        "                data['imported'].append(p)\n"
         "        data['exposure'] = params['value']\n"
         "        state_path.write_text(json.dumps(data), encoding='utf-8')\n"
-        "        print(json.dumps({'command': cmd, 'ok': True, 'result': {'applied': params['value']}}))\n"
+        "        print(json.dumps({'command': cmd, 'ok': True, 'result': {}}))\n"
         "    elif cmd == 'develop.get':\n"
-        "        data = json.loads(state_path.read_text(encoding='utf-8'))\n"
-        "        print(json.dumps({'command': cmd, 'ok': True, 'result': {'value': data['exposure']}}))\n"
+        "        assert imports, 'develop.get requires --import to re-select the photo'\n"
+        "        assert 'control' not in params, 'develop.get does not take a control parameter'\n"
+        "        assert imports[0] in data['imported']\n"
+        "        print(json.dumps({'command': cmd, 'ok': True, 'result': {'light': {'exposure': data['exposure']}}}))\n"
         "    else:\n"
         "        print(json.dumps({'command': cmd, 'ok': False, 'error': 'unexpected command'}))\n"
         "else:\n"
         "    raise SystemExit(2)\n",
     )
     owned = OwnedLibrary(workspace)
-    result = run_exposure_round_trip(CliTransport(cli), owned, exposure_value=0.5)
+    result = run_exposure_round_trip(CliTransport(cli), owned, exposure_value=0.5, import_path=sample_png)
     assert result["ok"] is True
     assert result["status"] == "completed"
     assert result["control"] == "light.exposure"
     assert result["readback_value"] == 0.5
     assert result["retry_safe"] is False
     assert is_lock_file_present(owned)
+
+
+def test_exposure_round_trip_rejects_flat_value_shape_for_dotted_control(tmp_path: Path) -> None:
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    cli = _make_fake_cli(
+        tmp_path,
+        "import json, sys\n"
+        "args = sys.argv[1:]\n"
+        "if args[:2] == ['commands', '--json']:\n"
+        "    print(json.dumps([{'id': 'library.info'}, {'id': 'develop.set'}, {'id': 'develop.get'}]))\n"
+        "elif args[:2] == ['controls', '--json']:\n"
+        "    print(json.dumps([{'id': 'light.exposure', 'min': -5.0, 'max': 5.0}]))\n"
+        "elif 'develop.get' in args:\n"
+        "    print(json.dumps({'command': 'develop.get', 'ok': True, 'result': {'value': 0.5}}))\n"
+        "elif 'develop.set' in args:\n"
+        "    print(json.dumps({'command': 'develop.set', 'ok': True, 'result': {}}))\n"
+        "else:\n"
+        "    print(json.dumps({'command': 'library.info', 'ok': True, 'result': {'persistent': True}}))\n",
+    )
+    result = run_exposure_round_trip(CliTransport(cli), OwnedLibrary(workspace), exposure_value=0.5)
+    assert result["ok"] is False
+    assert result["status"] == "mismatch"
+    assert result["readback_value"] is None
+
+
+def test_exposure_round_trip_skips_unknown_command_override_before_mutation(tmp_path: Path) -> None:
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    counter = tmp_path / "set_calls.txt"
+    cli = _make_fake_cli(
+        tmp_path,
+        "import json, pathlib, sys\n"
+        f"counter = pathlib.Path({str(counter)!r})\n"
+        "args = sys.argv[1:]\n"
+        "if args[:2] == ['commands', '--json']:\n"
+        "    print(json.dumps([{'id': 'library.info'}, {'id': 'develop.set'}, {'id': 'develop.get'}]))\n"
+        "elif args[:2] == ['controls', '--json']:\n"
+        "    print(json.dumps([{'id': 'light.exposure', 'min': -5.0, 'max': 5.0}]))\n"
+        "elif 'develop.set' in args:\n"
+        "    counter.write_text('mutated', encoding='utf-8')\n"
+        "    print(json.dumps({'command': 'develop.set', 'ok': True, 'result': {}}))\n"
+        "else:\n"
+        "    print(json.dumps({'command': 'library.info', 'ok': True, 'result': {'persistent': True}}))\n",
+    )
+    result = run_exposure_round_trip(
+        CliTransport(cli),
+        OwnedLibrary(workspace),
+        exposure_value=0.5,
+        get_command="develop.missing",
+    )
+    assert result["ok"] is True
+    assert result["status"] == "skipped"
+    assert result["set_command"] == "develop.set"
+    assert result["get_command"] is None
+    assert not counter.exists()
+
+
+def test_cli_transport_run_command_places_import_before_command_id(tmp_path: Path) -> None:
+    sample = tmp_path / "photo.png"
+    sample.write_bytes(b"png")
+    cli = _make_fake_cli(
+        tmp_path,
+        "import json, sys\n"
+        "print(json.dumps({'command': 'develop.set', 'ok': True, 'result': {'argv': sys.argv[1:]}}))\n",
+    )
+    result = CliTransport(cli).run_command(
+        "develop.set",
+        {"control": "light.exposure", "value": 0.25},
+        library=tmp_path / "lib",
+        import_path=sample,
+    )
+    argv = result["argv"]
+    assert argv[:5] == ["run", "--library", str(tmp_path / "lib"), "--import", str(sample)]
+    assert argv[5] == "develop.set"
 
 
 def test_exposure_round_trip_skips_when_host_lacks_set_get(tmp_path: Path) -> None:
