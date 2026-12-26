@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dcc-mcp-lightcraft"
-version = "0.3.0"
+version = "0.4.0"
 description = "LightCraft adapter for the DCC Model Context Protocol (MCP) ecosystem"
 readme = "README.md"
 requires-python = ">=3.9"
